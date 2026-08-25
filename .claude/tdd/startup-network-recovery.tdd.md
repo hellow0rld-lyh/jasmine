@@ -20,7 +20,7 @@ external plan file was used.
 |---|---|---|---|
 | Remote authentication is bounded and exposes recovery | `flutter test test/startup_coordinator_test.dart` | PASS | Initial RED was a compile failure because `StartupCoordinator` did not exist; GREEN covers timeout, failures, retry deduplication, stale results, local failure, and disposal. |
 | Recovery controls are visible and actionable | `flutter test test/startup_recovery_panel_test.dart` | PASS | Initial RED was a compile failure because `StartupRecoveryPanel` did not exist; GREEN taps retry, switch-line, and offline entry. |
-| The integrated initialization screen compiles | `flutter test` | PASS | `test/widget_test.dart` constructs `InitScreen`; the full suite completed with 9 passing tests. |
+| The integrated initialization screen compiles | `flutter test` | PASS | `test/widget_test.dart` constructs `InitScreen`; the full suite completed with 10 passing tests. |
 | Changed startup components exceed 80% line coverage | `flutter test --coverage` | PASS | `startup_coordinator.dart`: 56/61 (91.80%); `startup_recovery_panel.dart`: 33/35 (94.29%). |
 
 ## Static analysis
