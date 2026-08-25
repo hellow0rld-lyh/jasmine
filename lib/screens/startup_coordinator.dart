@@ -19,24 +19,28 @@ class StartupCoordinator extends ChangeNotifier {
   StartupCoordinator({
     required Future<void> Function() initializeLocal,
     required Future<void> Function() authenticateRemote,
+    this.recoveryDelay = const Duration(seconds: 2),
     this.remoteTimeout = const Duration(seconds: 8),
   })  : _initializeLocal = initializeLocal,
         _authenticateRemote = authenticateRemote;
 
   final Future<void> Function() _initializeLocal;
   final Future<void> Function() _authenticateRemote;
+  final Duration recoveryDelay;
   final Duration remoteTimeout;
 
   StartupStatus _status = StartupStatus.initializing;
   Object? _lastError;
   Future<void>? _activeRemoteAttempt;
+  Timer? _recoveryTimer;
+  bool _recoveryAvailable = false;
   var _attemptGeneration = 0;
 
   StartupStatus get status => _status;
   Object? get lastError => _lastError;
 
   Set<StartupRecoveryAction> get recoveryActions =>
-      _status == StartupStatus.recoveryRequired
+      _status == StartupStatus.recoveryRequired || _recoveryAvailable
           ? const <StartupRecoveryAction>{
               StartupRecoveryAction.retry,
               StartupRecoveryAction.switchLine,
@@ -62,7 +66,9 @@ class StartupCoordinator extends ChangeNotifier {
 
     final generation = ++_attemptGeneration;
     _lastError = null;
+    _recoveryAvailable = false;
     _setStatus(StartupStatus.initializing);
+    _armRecoveryTimer(generation);
 
     late final Future<void> tracked;
     tracked = _runRemoteAttempt(generation).whenComplete(() {
@@ -76,24 +82,55 @@ class StartupCoordinator extends ChangeNotifier {
 
   void enterOffline() {
     _attemptGeneration++;
+    _recoveryTimer?.cancel();
+    _recoveryAvailable = false;
     _setStatus(StartupStatus.offline);
+  }
+
+  Future<void> restart() {
+    _attemptGeneration++;
+    _activeRemoteAttempt = null;
+    return retry();
   }
 
   Future<void> _runRemoteAttempt(int generation) async {
     try {
       await _authenticateRemote().timeout(remoteTimeout);
       if (generation != _attemptGeneration) return;
+      _recoveryTimer?.cancel();
+      _recoveryAvailable = false;
       _setStatus(StartupStatus.ready);
     } catch (error) {
       if (generation != _attemptGeneration) return;
+      _recoveryTimer?.cancel();
+      _recoveryAvailable = true;
       _lastError = error;
       _setStatus(StartupStatus.recoveryRequired);
     }
+  }
+
+  void _armRecoveryTimer(int generation) {
+    _recoveryTimer?.cancel();
+    _recoveryTimer = Timer(recoveryDelay, () {
+      if (generation != _attemptGeneration ||
+          _status != StartupStatus.initializing) {
+        return;
+      }
+      _recoveryAvailable = true;
+      notifyListeners();
+    });
   }
 
   void _setStatus(StartupStatus value) {
     if (_status == value) return;
     _status = value;
     notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _attemptGeneration++;
+    _recoveryTimer?.cancel();
+    super.dispose();
   }
 }
