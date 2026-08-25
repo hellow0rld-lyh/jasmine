@@ -49,7 +49,7 @@ import 'login.dart';
 import 'pager_controller_mode.dart';
 import 'pager_view_mode.dart';
 
-Future initConfigs(BuildContext context) async {
+Future initLocalConfigs(BuildContext context) async {
   await initAlwaysEnterBrowser();
   await initPassed();
   await initAndroidVersion();
@@ -88,7 +88,6 @@ Future initConfigs(BuildContext context) async {
   await initNoAnimation();
   await initDownloadAndExportTo();
   await initExportRename();
-  await initLogin(context);
   await initDisplayJmcode();
   await initSearchTitleWords();
   await initCategoriesSort();
@@ -97,5 +96,22 @@ Future initConfigs(BuildContext context) async {
   await initAppOrientation();
   await initIgnoreVewLog();
   await initIgnoreUpgradePop();
+}
+
+Future initRemoteConfigs(
+  BuildContext context, {
+  bool Function()? shouldApply,
+}) async {
+  await initLogin(
+    context,
+    rethrowErrors: true,
+    shouldApply: shouldApply,
+  );
+  if (shouldApply?.call() == false) return;
   if (normalPlatform) autoCheckNewVersion();
+}
+
+Future initConfigs(BuildContext context) async {
+  await initLocalConfigs(context);
+  await initRemoteConfigs(context);
 }

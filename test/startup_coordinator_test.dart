@@ -6,6 +6,21 @@ import 'package:jasmine/screens/startup_coordinator.dart';
 
 void main() {
   group('StartupCoordinator', () {
+    test('local initialization failure is recoverable without remote login',
+        () async {
+      var remoteAttempts = 0;
+      final coordinator = StartupCoordinator(
+        initializeLocal: () async => throw StateError('local storage'),
+        authenticateRemote: () async => remoteAttempts++,
+      );
+
+      await coordinator.start();
+
+      expect(coordinator.status, StartupStatus.recoveryRequired);
+      expect(coordinator.lastError, isA<StateError>());
+      expect(remoteAttempts, 0);
+    });
+
     test('local initialization reaches recovery when remote login hangs', () async {
       final remoteStarted = Completer<void>();
       final remote = Completer<void>();
@@ -151,6 +166,50 @@ void main() {
 
       secondResult.complete();
       await retry;
+      expect(coordinator.status, StartupStatus.ready);
+    });
+
+    test('disposing during local initialization prevents remote work', () async {
+      final local = Completer<void>();
+      var remoteAttempts = 0;
+      final coordinator = StartupCoordinator(
+        initializeLocal: () => local.future,
+        authenticateRemote: () async => remoteAttempts++,
+      );
+
+      final startup = coordinator.start();
+      coordinator.dispose();
+      local.complete();
+      await startup;
+
+      expect(remoteAttempts, 0);
+    });
+
+    test('only the newest forced restart can publish coordinator state',
+        () async {
+      final attempts = <Completer<void>>[];
+      final coordinator = StartupCoordinator(
+        initializeLocal: () async {},
+        authenticateRemote: () {
+          final attempt = Completer<void>();
+          attempts.add(attempt);
+          return attempt.future;
+        },
+      );
+
+      final initial = coordinator.start();
+      await Future<void>.delayed(Duration.zero);
+      final second = coordinator.restart();
+      final third = coordinator.restart();
+      expect(attempts, hasLength(3));
+
+      attempts[0].complete();
+      attempts[1].complete();
+      await Future.wait(<Future<void>>[initial, second]);
+      expect(coordinator.status, StartupStatus.initializing);
+
+      attempts[2].complete();
+      await third;
       expect(coordinator.status, StartupStatus.ready);
     });
   });

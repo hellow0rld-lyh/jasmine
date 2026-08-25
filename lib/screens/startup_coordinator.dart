@@ -34,6 +34,7 @@ class StartupCoordinator extends ChangeNotifier {
   Future<void>? _activeRemoteAttempt;
   Timer? _recoveryTimer;
   bool _recoveryAvailable = false;
+  bool _disposed = false;
   var _attemptGeneration = 0;
 
   StartupStatus get status => _status;
@@ -52,6 +53,7 @@ class StartupCoordinator extends ChangeNotifier {
     _setStatus(StartupStatus.initializing);
     try {
       await _initializeLocal();
+      if (_disposed) return;
     } catch (error) {
       _lastError = error;
       _setStatus(StartupStatus.recoveryRequired);
@@ -61,6 +63,7 @@ class StartupCoordinator extends ChangeNotifier {
   }
 
   Future<void> retry() {
+    if (_disposed) return Future<void>.value();
     final active = _activeRemoteAttempt;
     if (active != null) return active;
 
@@ -88,6 +91,7 @@ class StartupCoordinator extends ChangeNotifier {
   }
 
   Future<void> restart() {
+    if (_disposed) return Future<void>.value();
     _attemptGeneration++;
     _activeRemoteAttempt = null;
     return retry();
@@ -122,13 +126,14 @@ class StartupCoordinator extends ChangeNotifier {
   }
 
   void _setStatus(StartupStatus value) {
-    if (_status == value) return;
+    if (_disposed || _status == value) return;
     _status = value;
     notifyListeners();
   }
 
   @override
   void dispose() {
+    _disposed = true;
     _attemptGeneration++;
     _recoveryTimer?.cancel();
     super.dispose();

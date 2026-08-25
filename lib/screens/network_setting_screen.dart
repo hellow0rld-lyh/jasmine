@@ -8,7 +8,10 @@ import 'components/right_click_pop.dart';
 import 'downloads_screen.dart';
 
 class NetworkSettingScreen extends StatelessWidget {
-  const NetworkSettingScreen({Key? key}) : super(key: key);
+  const NetworkSettingScreen({Key? key, this.returnToCaller = false})
+      : super(key: key);
+
+  final bool returnToCaller;
 
   @override
   Widget build(BuildContext context) {
@@ -20,18 +23,23 @@ class NetworkSettingScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text("网络设置"),
         actions: [
+          if (!returnToCaller)
+            IconButton(
+              onPressed: () {
+                Navigator.of(context).pushReplacement(
+                  MaterialPageRoute(builder: (BuildContext context) {
+                    return const DownloadsScreen();
+                  }),
+                );
+              },
+              icon: const Icon(Icons.download),
+            ),
           IconButton(
             onPressed: () {
-              Navigator.of(context).pushReplacement(
-                MaterialPageRoute(builder: (BuildContext context) {
-                  return const DownloadsScreen();
-                }),
-              );
-            },
-            icon: const Icon(Icons.download),
-          ),
-          IconButton(
-            onPressed: () {
+              if (returnToCaller) {
+                Navigator.of(context).pop(true);
+                return;
+              }
               Navigator.of(context).pushReplacement(
                 MaterialPageRoute(builder: (BuildContext context) {
                   return const InitScreen();

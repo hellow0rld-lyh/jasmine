@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -16,7 +17,8 @@ class Methods {
 
   static const _channel = MethodChannel("methods");
   static HttpClient httpClient = HttpClient()
-    ..connectionTimeout = const Duration(seconds: 15);
+    ..connectionTimeout = const Duration(seconds: 4);
+  static const _requestTimeout = Duration(seconds: 8);
 
   // Local property store (replaces Rust backend persistence)
   static final Map<String, String> _props = {};
@@ -375,33 +377,47 @@ class Methods {
       "method": method,
       "params": paramsStr,
     }));
-    // Try HTTPS first, then HTTP
-    for (final proto in ['https', 'http']) {
-      try {
-        final req =
-            await httpClient.postUrl(Uri.parse("$proto://$host/invoke"));
+
+    HttpClientRequest? request;
+    try {
+      return await (() async {
+        final req = await httpClient.postUrl(Uri.https(host, '/invoke'));
+        request = req;
         req.headers.contentType = ContentType.json;
         req.headers.set('User-Agent', 'Jasmine/1.0');
         req.add(body);
         final rsp = await req.close();
-        if (rsp.statusCode == 200) {
-          final raw = await rsp.transform(utf8.decoder).join();
-          final decoded = jsonDecode(raw);
-          if (decoded is Map && decoded.containsKey('response_data')) {
-            final data = decoded['response_data'];
-            if (data is String) return data;
-            return jsonEncode(data);
-          }
-          return raw;
+        final raw = await rsp.transform(utf8.decoder).join();
+        if (rsp.statusCode != HttpStatus.ok) {
+          throw HttpException('HTTP ${rsp.statusCode}',
+              uri: Uri.https(host, '/invoke'));
         }
-        return jsonEncode(
-            {"error_message": "HTTP ${rsp.statusCode}", "response_data": "{}"});
-      } catch (_) {
-        continue;
-      }
+
+        final decoded = jsonDecode(raw);
+        if (decoded is Map && decoded.containsKey('response_data')) {
+          final error = decoded['error_message']?.toString() ?? '';
+          if (error.isNotEmpty) throw StateError(error);
+          final data = decoded['response_data'];
+          if (data is String) return data;
+          return jsonEncode(data);
+        }
+
+        final serverError = decoded is Map ? decoded['errorMsg'] : null;
+        throw FormatException(
+          serverError?.toString().isNotEmpty == true
+              ? serverError.toString()
+              : '服务器返回了无法识别的数据',
+        );
+      })().timeout(_requestTimeout, onTimeout: () {
+        final error = TimeoutException('连接服务器超时', _requestTimeout);
+        request?.abort(error);
+        throw error;
+      });
+    } on TimeoutException {
+      rethrow;
+    } catch (error) {
+      throw StateError('连接API服务器失败: $host ($error)');
     }
-    return jsonEncode(
-        {"error_message": "连接API服务器失败: $host", "response_data": "{}"});
   }
 
   /// Parse JPEG dimensions from raw bytes (SOF0/SOF1/SOF2 markers).

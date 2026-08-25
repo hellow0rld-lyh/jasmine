@@ -31,6 +31,7 @@ void main() {
     );
 
     expect(find.text('连接服务器超时'), findsOneWidget);
+    expect(find.textContaining('remote login'), findsOneWidget);
     expect(find.text('当前线路：api.example.com'), findsOneWidget);
 
     await tester.tap(find.text('重试'));

@@ -21,7 +21,8 @@ Future<void> initApiHost() async {
   _apiHost = await methods.loadApiHost();
 }
 
-String get currentApiHostName => (_apiHost);
+String get currentApiHostName =>
+    _apiHost.isEmpty && _apiList.isNotEmpty ? _apiList.first : _apiHost;
 
 Future<T?> chooseApiDialog<T>(BuildContext buildContext) async {
   return await showDialog<T>(
@@ -63,7 +64,7 @@ Future<T?> chooseApiDialog<T>(BuildContext buildContext) async {
 final TextEditingController _controller = TextEditingController();
 
 Future<String> _manualInputApiHost(BuildContext context) async {
-  _controller.text = _apiHost;
+  _controller.text = currentApiHostName;
   return await showDialog(
     context: context,
     builder: (BuildContext context) {
@@ -199,7 +200,7 @@ Widget apiHostSetting() {
           setState(() {});
         },
         title: const Text("API分流"),
-        subtitle: Text(_apiHost),
+        subtitle: Text(currentApiHostName),
       );
     },
   );

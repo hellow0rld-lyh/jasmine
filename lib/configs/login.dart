@@ -1,4 +1,3 @@
-
 import 'package:event/event.dart';
 import 'package:flutter/material.dart';
 import 'package:jasmine/configs/daily_sign.dart';
@@ -33,10 +32,17 @@ set _loginState(LoginStatus value) {
   _event.broadcast();
 }
 
-Future initLogin(BuildContext context) async {
+Future initLogin(
+  BuildContext context, {
+  bool rethrowErrors = false,
+  bool Function()? shouldApply,
+}) async {
+  bool canApply() => shouldApply?.call() ?? true;
+
   try {
     _loginState = LoginStatus.logging;
     final preLogin = await methods.preLogin();
+    if (!canApply()) return;
     _loginMessage = preLogin.message ?? "";
     if (!preLogin.preSet) {
       _loginState = LoginStatus.notSet;
@@ -50,9 +56,10 @@ Future initLogin(BuildContext context) async {
     }
   } catch (e, st) {
     debugPrient("$e\n$st");
-    _loginState = LoginStatus.loginField;
+    if (canApply()) _loginState = LoginStatus.loginField;
+    if (rethrowErrors) rethrow;
   } finally {
-    reloadIsPro();
+    if (canApply()) reloadIsPro();
   }
 }
 
