@@ -12,6 +12,8 @@ import 'package:jasmine/basic/methods.dart';
 import 'package:jasmine/configs/reader_controller_type.dart';
 import 'package:jasmine/configs/drag_region_lock.dart';
 import 'package:jasmine/configs/gesture_speed.dart';
+import 'package:jasmine/configs/network_api_host.dart';
+import 'package:jasmine/configs/network_cdn_host.dart';
 import 'package:jasmine/configs/reader_direction.dart';
 import 'package:jasmine/configs/reader_slider_position.dart';
 import 'package:jasmine/configs/reader_type.dart';
@@ -837,7 +839,7 @@ abstract class _ComicReaderState extends State<_ComicReader> {
 
   //
   _onMoreSetting() async {
-    await showMaterialModalBottomSheet(
+    final networkChanged = await showMaterialModalBottomSheet<bool>(
       context: context,
       backgroundColor: const Color(0xAA000000),
       builder: (context) {
@@ -847,7 +849,9 @@ abstract class _ComicReaderState extends State<_ComicReader> {
         );
       },
     );
-    if (widget.readerDirection != currentReaderDirection ||
+    if (!mounted) return;
+    if (networkChanged == true ||
+        widget.readerDirection != currentReaderDirection ||
         widget.readerType != currentReaderType) {
       widget.reload(_current, _fullScreen);
     } else {
@@ -1005,17 +1009,49 @@ class _SettingPanelState extends State<_SettingPanel> {
             ),
           ],
         ),
+        Row(
+          children: [
+            _bottomIcon(
+              key: const Key('reader_switch_cdn'),
+              icon: Icons.image_outlined,
+              title: '切换图片CDN',
+              onPressed: () async {
+                final previous = currentCdnHostName;
+                await chooseCdnHost(context);
+                if (!mounted) return;
+                if (previous != currentCdnHostName) {
+                  Navigator.of(context).pop(true);
+                }
+              },
+            ),
+            _bottomIcon(
+              key: const Key('reader_switch_api'),
+              icon: Icons.alt_route,
+              title: '切换线路',
+              onPressed: () async {
+                final previous = currentApiHostName;
+                await chooseApiHost(context);
+                if (!mounted) return;
+                if (previous != currentApiHostName) {
+                  Navigator.of(context).pop(true);
+                }
+              },
+            ),
+          ],
+        ),
       ],
     );
   }
 
   Widget _bottomIcon({
+    Key? key,
     required IconData icon,
     required String title,
     required void Function() onPressed,
   }) {
     return Expanded(
       child: Center(
+        key: key,
         child: Column(
           children: [
             IconButton(
