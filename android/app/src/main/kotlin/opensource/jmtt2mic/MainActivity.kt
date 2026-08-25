@@ -57,6 +57,7 @@ class MainActivity : FlutterActivity() {
                 }
                 "androidGetVersion" -> Build.VERSION.SDK_INT
                 "androidStorageRoot" -> storageRoot()
+                "androidDataDir" -> context.filesDir.absolutePath
                 "androidDefaultExportsDir" -> androidDefaultExportsDir().absolutePath
                 "androidMkdirs" -> androidMkdirs(
                     call.arguments<String>() ?: throw Exception("need arg"),

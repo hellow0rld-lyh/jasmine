@@ -129,7 +129,7 @@ class Methods {
 
       // === Download thread config ===
       case 'load_download_thread':
-        return jsonEncode(await _loadProperty('download_thread') ?? "0");
+        return await _loadProperty('download_thread') ?? "0";
       case 'set_download_thread':
         await _saveProperty('download_thread', paramsStr);
         return jsonEncode("ok");
@@ -306,7 +306,13 @@ class Methods {
 
   Future<void> _ensureDataDir() async {
     if (_propsLoaded) return;
-    _dataDir = '${Directory.current.path}/.jasmine';
+    final baseDir = Platform.isAndroid
+        ? await _channel.invokeMethod<String>('androidDataDir')
+        : Directory.current.path;
+    if (baseDir == null || baseDir.isEmpty) {
+      throw StateError('Unable to resolve a writable application data directory');
+    }
+    _dataDir = '$baseDir/.jasmine';
     await Directory(_dataDir).create(recursive: true);
     final f = File(_propsPath);
     if (await f.exists()) {
@@ -322,7 +328,17 @@ class Methods {
 
   Future<String?> _loadProperty(String key) async {
     if (!_propsLoaded) await _ensureDataDir();
-    return _props[key];
+    final value = _props[key];
+    if (value == null) return null;
+    if (value.length >= 2 && value.startsWith('"') && value.endsWith('"')) {
+      try {
+        final decoded = jsonDecode(value);
+        if (decoded is String) return decoded;
+      } catch (_) {
+        // Keep malformed or intentionally quoted legacy values unchanged.
+      }
+    }
+    return value;
   }
 
   Future<void> _saveProperty(String key, String value) async {
