@@ -58,6 +58,35 @@ void main() {
       );
     });
 
+    test('slow remote login exposes recovery actions before timeout', () async {
+      final remote = Completer<void>();
+      final coordinator = StartupCoordinator(
+        initializeLocal: () async {},
+        authenticateRemote: () => remote.future,
+        recoveryDelay: const Duration(milliseconds: 10),
+        remoteTimeout: const Duration(milliseconds: 200),
+      );
+
+      final startup = coordinator.start();
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+
+      expect(coordinator.status, StartupStatus.initializing);
+      expect(
+        coordinator.recoveryActions,
+        containsAll(<StartupRecoveryAction>[
+          StartupRecoveryAction.retry,
+          StartupRecoveryAction.switchLine,
+          StartupRecoveryAction.enterOffline,
+        ]),
+      );
+
+      coordinator.enterOffline();
+      expect(coordinator.status, StartupStatus.offline);
+      remote.complete();
+      await startup;
+      expect(coordinator.status, StartupStatus.offline);
+    });
+
     test('repeated retry does not start concurrent attempts', () async {
       var attempts = 0;
       final retryStarted = Completer<void>();
