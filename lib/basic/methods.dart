@@ -12,6 +12,22 @@ export 'entities.dart';
 
 const methods = Methods._();
 
+String decodeNativeInvokeResponse(String response) {
+  final decoded = jsonDecode(response);
+  if (decoded is! Map) {
+    throw const FormatException('Native invoke response must be a JSON object');
+  }
+  final errorMessage = decoded['error_message'];
+  final responseData = decoded['response_data'];
+  if (errorMessage is! String || responseData is! String) {
+    throw const FormatException(
+      'Native invoke response must contain string error_message and response_data',
+    );
+  }
+  if (errorMessage.isNotEmpty) throw StateError(errorMessage);
+  return responseData;
+}
+
 class Methods {
   const Methods._();
 
@@ -26,7 +42,26 @@ class Methods {
   static bool _propsLoaded = false;
   static String get _propsPath => '$_dataDir/properties.json';
 
-  Future<String> _invoke(String method, dynamic params) async {
+  Future<String> _invoke(String method, dynamic params) {
+    if (Platform.isAndroid) return _invokeNative(method, params);
+    return _invokeDartStub(method, params);
+  }
+
+  Future<String> _invokeNative(String method, dynamic params) async {
+    final response = await _channel.invokeMethod<String>(
+      'invoke',
+      jsonEncode({
+        'method': method,
+        'params': params is String ? params : jsonEncode(params),
+      }),
+    );
+    if (response == null) {
+      throw StateError('Native invoke returned no response for $method');
+    }
+    return decodeNativeInvokeResponse(response);
+  }
+
+  Future<String> _invokeDartStub(String method, dynamic params) async {
     final paramsStr = params is String ? params : jsonEncode(params);
 
     switch (method) {
@@ -651,7 +686,10 @@ class Methods {
   }
 
   Future<String> jmPageImage(int id, String imageName) {
-    return _invoke("jm_page_image", {"id": id, "image_name": imageName});
+    return _invoke(
+      "jm_page_image",
+      {"id": id, "image_name": imageName},
+    );
   }
 
   Future deleteJmPageImageCache(int id, String imageName) {
@@ -669,7 +707,7 @@ class Methods {
     return ImageSize.fromJson(jsonDecode(await _invoke("image_size", path)));
   }
 
-  Future httpGet(String versionUrl) {
+  Future<String> httpGet(String versionUrl) {
     return _invoke("http_get", versionUrl);
   }
 
