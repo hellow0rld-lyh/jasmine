@@ -5,6 +5,7 @@ import 'package:jasmine/basic/log.dart';
 import '../basic/methods.dart';
 import '../configs/is_pro.dart';
 import 'components/right_click_pop.dart';
+import 'pro_screen.dart';
 
 class ProOhScreen extends StatefulWidget {
   const ProOhScreen({super.key});
@@ -71,7 +72,7 @@ class _ProScreenState extends State<ProOhScreen> {
                 defaultToast(context, "SUCCESS");
               } catch (e, s) {
                 debugPrient("$e\n$s");
-                defaultToast(context, "FAIL");
+                defaultToast(context, _proOhErrorMessage(e));
               }
               await reloadIsPro();
               setState(() {});
@@ -80,64 +81,38 @@ class _ProScreenState extends State<ProOhScreen> {
           const Divider(),
           const ProServerNameWidget(),
           const Divider(),
+          const ReferralTiles(),
         ],
       ),
     );
   }
 }
 
-class ProServerNameWidget extends StatefulWidget {
-  const ProServerNameWidget({Key? key}) : super(key: key);
-
-  @override
-  State<StatefulWidget> createState() => _ProServerNameWidgetState();
-}
-
-class _ProServerNameWidgetState extends State<ProServerNameWidget> {
-  String _serverName = "";
-
-  @override
-  void initState() {
-    methods.getProServerName().then((value) {
-      setState(() {
-        _serverName = value;
-      });
-    });
-    super.initState();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return ListTile(
-      title: const Text("发电方式"),
-      subtitle: Text(_loadServerName()),
-      onTap: () async {
-        final serverName = await chooseMapDialog(
-          context,
-          title: "选择发电方式",
-          values: {
-            "风力发电": "HK",
-            "水力发电": "US",
-          },
-        );
-        if (serverName != null && serverName.isNotEmpty) {
-          await methods.setProServerName(serverName);
-          setState(() {
-            _serverName = serverName;
-          });
-        }
-      },
-    );
-  }
-
-  String _loadServerName() {
-    switch (_serverName) {
-      case "HK":
-        return "风力发电";
-      case "US":
-        return "水力发电";
-      default:
-        return "";
+String _proOhErrorMessage(Object e) {
+  var text = e.toString();
+  const prefixes = ['Bad state: ', 'Exception: ', 'Error: '];
+  for (final prefix in prefixes) {
+    if (text.startsWith(prefix)) {
+      text = text.substring(prefix.length);
+      break;
     }
   }
+  text = text.trim();
+  if (text.isEmpty) {
+    text = 'SERVER_FAILED';
+  }
+  const messages = <String, String>{
+    'NETWORK_TIMEOUT': '网络超时，请检查网络或更换发电方式',
+    'NETWORK_UNREACHABLE': '连接不上服务器，请检查网络或更换发电方式',
+    'SERVER_FAILED': '服务器处理失败',
+    'SERVER_RESPONSE_INVALID': '服务器返回异常',
+    'REQUEST_INVALID': '请求无效',
+    'ORDER_NOT_SYNCED': '订单尚未同步，请稍后再试',
+    'ORDER_ALREADY_USED': '订单已被使用',
+    'ORDER_AMOUNT_INVALID': '订单金额无效',
+    'TICKET_NOT_FOUND': '兑换券不存在',
+    'TICKET_ALREADY_USED': '兑换券已被使用',
+    'TICKET_EVENT_USED': '活动兑换券已参与',
+  };
+  return messages[text] ?? text;
 }

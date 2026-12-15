@@ -5,6 +5,7 @@ import 'package:modal_bottom_sheet/modal_bottom_sheet.dart';
 import 'package:jasmine/basic/commons.dart';
 import 'package:jasmine/basic/log.dart';
 import 'package:jasmine/basic/methods.dart';
+import 'package:jasmine/configs/content_convert.dart';
 import 'package:jasmine/configs/is_pro.dart';
 
 enum LoginStatus {
@@ -94,7 +95,7 @@ Widget deleteFavoriteFolderItemTile(BuildContext context) {
         return;
       }
       var j = favData.map((i) {
-        return MapEntry(i.name, i.fid);
+        return MapEntry(ccConvert(i.name), i.fid);
       }).toList();
       j.add(const MapEntry("默认 / 不删除", 0));
       var v = await chooseMapDialog<int>(
@@ -120,7 +121,7 @@ Widget renameFavoriteFolderItemTile(BuildContext context) {
         return;
       }
       var j = favData.map((i) {
-        return MapEntry(i.name, i.fid);
+        return MapEntry(ccConvert(i.name), i.fid);
       }).toList();
       j.add(const MapEntry("默认 / 不重命名", 0));
       var v = await chooseMapDialog<int>(
@@ -151,12 +152,22 @@ Future fav(BuildContext buildContext) async {
   }
 }
 
+const signupPageUrl = "https://18comic.vip/signup";
+
+Future<void> openSignupPage(BuildContext context) async {
+  if (!await confirmDialog(context, "注册", "需要在网页端注册且成功登录一次")) {
+    return;
+  }
+  await openUrl(signupPageUrl);
+}
+
 Future login(String username, String password, BuildContext context) async {
   try {
     _loginState = LoginStatus.logging;
     final selfInfo = await methods.login(username, password);
     _selfInfo = selfInfo;
     _loginState = LoginStatus.loginSuccess;
+    methods.referralCall('{"action":"status"}').catchError((_) => "");
     checkDailySignStatus(context);
     fav(context);
   } catch (e, st) {
@@ -404,8 +415,12 @@ class _LoginDialogState extends State<_LoginDialog> {
               },
             ),
             Row(
-              mainAxisAlignment: MainAxisAlignment.end,
               children: [
+                TextButton(
+                  onPressed: () => openSignupPage(context),
+                  child: const Text("注册"),
+                ),
+                const Spacer(),
                 Container(
                   margin: const EdgeInsets.all(10),
                   child: MaterialButton(

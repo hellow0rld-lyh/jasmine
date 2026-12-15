@@ -1,9 +1,11 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:jasmine/basic/comment_seal.dart';
 import 'package:jasmine/basic/commons.dart';
 import 'package:jasmine/basic/log.dart';
 import 'package:jasmine/basic/methods.dart';
 import 'package:jasmine/configs/app_font_size.dart';
+import 'package:jasmine/configs/content_convert.dart';
 import 'package:jasmine/screens/components/item_builder.dart';
 
 import '../comic_info_screen.dart';
@@ -144,6 +146,40 @@ class _ComicCommentsListState extends State<ComicCommentsList>
   }
 }
 
+Widget _buildSealedComment(BuildContext context) {
+  final theme = Theme.of(context);
+  return InkWell(
+    onTap: () {},
+    child: Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        border: Border(
+          top: BorderSide(
+            width: .25,
+            style: BorderStyle.solid,
+            color: Colors.grey.shade500.withOpacity(.5),
+          ),
+          bottom: BorderSide(
+            width: .25,
+            style: BorderStyle.solid,
+            color: Colors.grey.shade500.withOpacity(.5),
+          ),
+        ),
+      ),
+      child: Center(
+        child: Text(
+          "被封印的评论",
+          style: TextStyle(
+            fontSize: 12,
+            color: (theme.textTheme.bodyMedium?.color ?? Colors.black)
+                .withOpacity(.3),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 Widget _buildComment(
   BuildContext context,
   Comment comment,
@@ -151,6 +187,9 @@ Widget _buildComment(
   String? mode,
   bool gotoComic,
 ) {
+  if (matchCommentSealed(comment.content)) {
+    return _buildSealedComment(context);
+  }
   return InkWell(
     onTap: () {
       if (!jumpList) {
@@ -245,6 +284,9 @@ class _ComicCommentItemState extends State<_ComicCommentItem> {
 
   @override
   Widget build(BuildContext context) {
+    if (matchCommentSealed(widget.comment.content)) {
+      return _buildSealedComment(context);
+    }
     final contentFontSize = (Theme.of(context).textTheme.bodyMedium?.fontSize ??
             14) +
         currentFontSizeAdjust(FontSizeAdjustType.fontSizeAdjustCommentContent);
@@ -303,7 +345,7 @@ class _ComicCommentItemState extends State<_ComicCommentItem> {
                         crossAxisAlignment: WrapCrossAlignment.center,
                         alignment: WrapAlignment.spaceBetween,
                         children: [
-                          Text(comment.nickname, style: nameStyle),
+                          CcText(comment.nickname, style: nameStyle),
                           Text(
                             comment.addtime,
                             style: datetimeStyle,
@@ -388,7 +430,8 @@ class _ComicCommentItemState extends State<_ComicCommentItem> {
                           .replaceAll("</div>", ""),
                     );
                   },
-                  child: Text.rich(
+                  child: CcBuilder(
+                    (context) => Text.rich(
                     TextSpan(
                       children: content.length < 200
                           ? [...parseCommentBody(content)]
@@ -418,6 +461,7 @@ class _ComicCommentItemState extends State<_ComicCommentItem> {
                       fontSize: contentFontSize,
                     ),
                   ),
+                  ),
                 ),
                 ...widget.gotoComic
                     ? [
@@ -438,7 +482,7 @@ class _ComicCommentItemState extends State<_ComicCommentItem> {
                             ) {
                               return SizedBox(
                                 width: constraints.maxWidth,
-                                child: Text(
+                                child: CcText(
                                   comment.name,
                                   style: gotoComicStyle,
                                   textAlign: TextAlign.right,
@@ -466,7 +510,7 @@ class _ComicCommentItemState extends State<_ComicCommentItem> {
       var list = comment.split(regex);
       var spans = <InlineSpan>[];
       for (var i = 0; i < list.length; i++) {
-        spans.add(TextSpan(text: list[i]));
+        spans.add(TextSpan(text: ccConvert(list[i])));
         if (i < list.length - 1) {
           spans.add(WidgetSpan(
             alignment: PlaceholderAlignment.middle,
@@ -481,7 +525,7 @@ class _ComicCommentItemState extends State<_ComicCommentItem> {
       }
       return spans;
     }
-    return [TextSpan(text: comment)];
+    return [TextSpan(text: ccConvert(comment))];
   }
 }
 

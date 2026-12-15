@@ -28,6 +28,78 @@ String decodeNativeInvokeResponse(String response) {
   return responseData;
 }
 
+class HostOptions {
+  final List<String> official;
+  final List<String> custom;
+
+  const HostOptions({
+    required this.official,
+    required this.custom,
+  });
+
+  factory HostOptions.fromJson(Map<String, dynamic> json) {
+    return HostOptions(
+      official: _hostStrings(json["official"]),
+      custom: _hostStrings(json["custom"]),
+    );
+  }
+
+  List<String> get visible {
+    final seen = <String>{};
+    final hosts = <String>[];
+    for (final host in [...official, ...custom]) {
+      if (seen.add(host)) {
+        hosts.add(host);
+      }
+    }
+    return hosts;
+  }
+
+  bool isCustom(String host) => custom.contains(host);
+}
+
+List<String> _hostStrings(dynamic value) {
+  if (value is! List) {
+    return [];
+  }
+  return value.map((item) => "$item").where((item) => item.isNotEmpty).toList();
+}
+
+class UpdateShuntsResult {
+  final bool apiOk;
+  final bool cdnOk;
+  final String apiError;
+  final String cdnError;
+  final String apiHost;
+  final String cdnHost;
+
+  const UpdateShuntsResult({
+    required this.apiOk,
+    required this.cdnOk,
+    required this.apiError,
+    required this.cdnError,
+    required this.apiHost,
+    required this.cdnHost,
+  });
+
+  factory UpdateShuntsResult.fromJson(Map<String, dynamic> json) {
+    return UpdateShuntsResult(
+      apiOk: json["api_ok"] == true,
+      cdnOk: json["cdn_ok"] == true,
+      apiError: "${json["api_error"] ?? ""}",
+      cdnError: "${json["cdn_error"] ?? ""}",
+      apiHost: "${json["api_host"] ?? ""}",
+      cdnHost: "${json["cdn_host"] ?? ""}",
+    );
+  }
+
+  String get message {
+    final api = apiOk ? "API 分流已更新" : "API 分流更新失败：$apiError";
+    final cdn = cdnOk ? "图片分流已更新" : "图片分流更新失败：$cdnError";
+    return "$api\n$cdn";
+  }
+}
+
 class Methods {
   const Methods._();
 
@@ -502,6 +574,14 @@ class Methods {
     return _invoke("init_dart2", "");
   }
 
+  Future autoClean() {
+    return _invoke("auto_clean", "");
+  }
+
+  Future setMetricsVersion(String version) {
+    return _invoke("set_metrics_version", version);
+  }
+
   Future<Map<String, String>> configLinks() async {
     final rsp = await _invoke("config_links", "");
     final decoded = jsonDecode(rsp);
@@ -623,6 +703,31 @@ class Methods {
     );
   }
 
+  Future<Favorite> favoritesForExport(int folderId, int page, String o) async {
+    return Favorite.fromJson(
+      jsonDecode(await _invoke("favorites_for_export", {
+        "folder_id": folderId,
+        "page": page,
+        "o": o,
+      })),
+    );
+  }
+
+  Future<String> writeFavoritesXlsx(
+    String dir,
+    List<Map<String, dynamic>> rows, {
+    String? filenameHint,
+  }) async {
+    final params = <String, dynamic>{
+      "dir": dir,
+      "rows": rows,
+    };
+    if (filenameHint != null && filenameHint.isNotEmpty) {
+      params["filename_hint"] = filenameHint;
+    }
+    return jsonDecode(await _invoke("write_favorites_xlsx", params));
+  }
+
   Future<Favorite> favorite() async {
     return Favorite.fromJson(
       jsonDecode(await _invoke("favorite", "")),
@@ -673,7 +778,7 @@ class Methods {
     return ViewLog.fromJson(map);
   }
 
-  Future cleanAllCache() async {
+  Future cleanAllCache() {
     return _invoke("clean_all_cache", "params");
   }
 
@@ -725,6 +830,40 @@ class Methods {
 
   Future saveCdnHost(String choose) {
     return _invoke("save_cdn_host", choose);
+  }
+
+  Future<HostOptions> loadApiHostOptions() async {
+    return HostOptions.fromJson(
+      Map<String, dynamic>.from(jsonDecode(await _invoke("load_api_host_options", ""))),
+    );
+  }
+
+  Future<HostOptions> loadCdnHostOptions() async {
+    return HostOptions.fromJson(
+      Map<String, dynamic>.from(jsonDecode(await _invoke("load_cdn_host_options", ""))),
+    );
+  }
+
+  Future<String> addApiHostCustom(String host) {
+    return _invoke("add_api_host_custom", host);
+  }
+
+  Future removeApiHostCustom(String host) {
+    return _invoke("remove_api_host_custom", host);
+  }
+
+  Future<String> addCdnHostCustom(String host) {
+    return _invoke("add_cdn_host_custom", host);
+  }
+
+  Future removeCdnHostCustom(String host) {
+    return _invoke("remove_cdn_host_custom", host);
+  }
+
+  Future<UpdateShuntsResult> updateShunts() async {
+    return UpdateShuntsResult.fromJson(
+      Map<String, dynamic>.from(jsonDecode(await _invoke("update_shunts", ""))),
+    );
   }
 
   Future<PreLoginResponse> preLogin() async {
@@ -795,9 +934,9 @@ class Methods {
         .cast<SearchHistory>();
   }
 
-  /// 下载列表
-  Future<List<DownloadAlbum>> allDownloads() async {
-    return List.of(jsonDecode(await _invoke("all_downloads", "")))
+  /// 下载列表。sort 为 download 或 view，空字符串按阅读时间。
+  Future<List<DownloadAlbum>> allDownloads({String sort = ""}) async {
+    return List.of(jsonDecode(await _invoke("all_downloads", sort)))
         .map((e) => DownloadAlbum.fromJson(e))
         .toList()
         .cast<DownloadAlbum>();
@@ -852,6 +991,36 @@ class Methods {
       return await _channel.invokeMethod("androidGetVersion", {});
     }
     return 0;
+  }
+
+  bool get _supportDownloadNotification {
+    final os = Platform.operatingSystem;
+    return os == 'android' || os == 'ohos';
+  }
+
+  Future<bool> showDownloadNotification({
+    required String title,
+    required String text,
+    required int progress,
+    required int max,
+  }) async {
+    if (!_supportDownloadNotification) {
+      return false;
+    }
+    final result = await _channel.invokeMethod("showDownloadNotification", {
+      "title": title,
+      "text": text,
+      "progress": progress,
+      "max": max,
+    });
+    return result == true;
+  }
+
+  Future<void> cancelDownloadNotification() async {
+    if (!_supportDownloadNotification) {
+      return;
+    }
+    await _channel.invokeMethod("cancelDownloadNotification", {});
   }
 
   Future export_jm_jpegs(List<int> idList, String path, bool deleteExported) {
@@ -981,6 +1150,10 @@ class Methods {
 
   Future inputCdKey(String cdKey) {
     return _invoke("input_cd_key", cdKey);
+  }
+
+  Future<String> referralCall(String payload) {
+    return _invoke("referral_call", payload);
   }
 
   Future checkPat(String accessKey) {

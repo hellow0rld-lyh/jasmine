@@ -1,13 +1,10 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import '../basic/commons.dart';
 import '../configs/versions.dart';
 import 'components/content_loading.dart';
 import '../configs/is_pro.dart';
 import '../configs/login.dart';
-import '../configs/network_api_host.dart';
-import '../configs/network_cdn_host.dart';
+import '../configs/network_shunts.dart';
 import 'app_screen.dart';
 import 'components/recommend_links_panel.dart';
 
@@ -24,7 +21,6 @@ class _FirstLoginScreenState extends State<FirstLoginScreen> {
   bool _logging = false;
   String _username = "";
   String _password = "";
-  int _onClickVersion = 0;
 
   Widget _usernameField() {
     return ListTile(
@@ -98,17 +94,13 @@ class _FirstLoginScreenState extends State<FirstLoginScreen> {
         actions: _logging
             ? []
             : [
-                IconButton(
-                  onPressed: () {
-                    setState(() {
-                      _onClickVersion++;
-                    });
-                    if (_onClickVersion >= 7) {
-                      openUrl(String.fromCharCodes(base64Decode(
-                          "aHR0cHM6Ly9qbWNvbWljMS5yb2Nrcy9zaWdudXA=")));
-                    }
-                  },
-                  icon: Text(currentVersion()),
+                TextButton(
+                  onPressed: () => openSignupPage(context),
+                  child: const Text("注册"),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: Center(child: Text(currentVersion())),
                 ),
                 _saveButton,
               ],
@@ -128,6 +120,7 @@ class _FirstLoginScreenState extends State<FirstLoginScreen> {
         _passwordField(),
         apiHostSetting(),
         cdnHostSetting(),
+        updateShuntsSetting(),
         Container(
           padding: const EdgeInsets.all(15),
           child: const LoginAgreementHint(

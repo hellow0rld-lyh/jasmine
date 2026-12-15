@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:jasmine/basic/methods.dart';
 import 'package:jasmine/basic/platform.dart';
 import 'package:jasmine/configs/Authentication.dart';
 import 'package:jasmine/configs/android_display_mode.dart';
@@ -6,10 +7,13 @@ import 'package:jasmine/configs/android_version.dart';
 import 'package:jasmine/configs/always_enter_browser.dart';
 import 'package:jasmine/configs/app_font_size.dart';
 import 'package:jasmine/configs/app_orientation.dart';
+import 'package:jasmine/configs/content_convert.dart';
+import 'package:jasmine/configs/image_upscale.dart';
 import 'package:jasmine/configs/display_jmcode.dart';
 import 'package:jasmine/configs/download_thread_count.dart';
 import 'package:jasmine/configs/drag_region_lock.dart';
 import 'package:jasmine/configs/comic_seal.dart';
+import 'package:jasmine/configs/comment_seal.dart';
 import 'package:jasmine/configs/esc_to_pop.dart';
 import 'package:jasmine/configs/gesture_speed.dart';
 import 'package:jasmine/configs/no_animation.dart';
@@ -17,6 +21,8 @@ import 'package:jasmine/configs/pager_column_number.dart';
 import 'package:jasmine/configs/pager_cover_rate.dart';
 import 'package:jasmine/configs/passed.dart';
 import 'package:jasmine/configs/proxy.dart';
+import 'package:jasmine/configs/reader_side_inset.dart';
+import 'package:jasmine/configs/reader_wheel.dart';
 import 'package:jasmine/configs/reader_zoom_scale.dart';
 import 'package:jasmine/configs/recommend_links.dart';
 import 'package:jasmine/configs/search_title_words.dart';
@@ -32,9 +38,11 @@ import 'package:jasmine/configs/web_dav_username.dart';
 import 'auto_clean.dart';
 import 'categories_sort.dart';
 import 'download_and_export_to.dart';
+import 'download_ongoing_notification.dart';
 import 'export_path.dart';
 import 'export_rename.dart';
 import 'disable_recommend_content.dart';
+import 'hide_announcement.dart';
 import 'ignore_upgrade_pop.dart';
 import 'ignore_view_log.dart';
 import 'is_pro.dart';
@@ -67,6 +75,8 @@ Future initLocalConfigs(BuildContext context) async {
   await initGestureSpeed();
   await initDragRegionLock();
   await initReaderZoomScale();
+  await initReaderSideInset();
+  await initReaderWheel();
   await initPagerColumnCount();
   await initPagerCoverRate();
   await initAutoClean();
@@ -80,6 +90,7 @@ Future initLocalConfigs(BuildContext context) async {
   await initUsingRightClickPop();
   await initEscToPop();
   await initComicSealConfig();
+  await initCommentSealConfig();
   await initWebDavSyncSwitch();
   await initWebDavUrl();
   await initWebDavUserName();
@@ -87,8 +98,11 @@ Future initLocalConfigs(BuildContext context) async {
   await initVolumeKeyControl();
   await initNoAnimation();
   await initDownloadAndExportTo();
+  await initDownloadOngoingNotification();
   await initExportRename();
   await initDisplayJmcode();
+  await initContentConvert();
+  await initImageUpscale();
   await initSearchTitleWords();
   await initCategoriesSort();
   await initAuthentication();
@@ -96,6 +110,7 @@ Future initLocalConfigs(BuildContext context) async {
   await initAppOrientation();
   await initIgnoreVewLog();
   await initIgnoreUpgradePop();
+  await initHideAnnouncement();
 }
 
 Future initRemoteConfigs(
@@ -109,6 +124,7 @@ Future initRemoteConfigs(
   );
   if (shouldApply?.call() == false) return;
   if (normalPlatform) autoCheckNewVersion();
+  methods.referralCall('{"action":"status"}').catchError((_) => "");
 }
 
 Future initConfigs(BuildContext context) async {
